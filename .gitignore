@@ -1,0 +1,31 @@
+# Personal data, login tokens, and match history (NEVER commit!)
+data/
+desktop_app/data/
+.account_token.json
+delta_24h_profit.json
+runtime_port.json
+backups/
+webview_cache/
+
+# Python virtual environments & caches
+.venv/
+venv/
+desktop_app/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Build outputs & packaged binaries (upload EXE via GitHub Releases instead)
+build/
+dist/
+desktop_app/build_tmp/
+desktop_app/release/
+*.spec
+*.exe
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+*.lnk
+.vscode/
+.idea/

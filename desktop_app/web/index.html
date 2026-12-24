@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>三角洲 · 24小时净收益追踪器</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- ================= 极简顶栏 ================= -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">三角洲 · 24H 净收益</h1>
+          <div class="brand-sub" id="serverStatusText">正在连接本地服务…</div>
+        </div>
+      </div>
+
+      <!-- 账号登录 / 自动同步状态 -->
+      <div class="account-bar" id="accountBar">
+        <div class="auth-btns" id="loggedOutBar">
+          <button type="button" class="btn btn-primary" id="openQQLoginBtn">QQ 扫码登录</button>
+          <button type="button" class="btn btn-wx" id="openWxLoginBtn">微信扫码登录</button>
+        </div>
+        <div class="auth-online hidden" id="loggedInBar">
+          <span class="acc-pill">
+            <span class="online-dot"></span>
+            <span id="accNameText">已连接账号</span>
+          </span>
+          <button type="button" class="btn btn-primary" id="syncNowBtn">立即同步战绩</button>
+          <span class="sync-cd" id="syncCdText">自动同步中</span>
+          <button type="button" class="btn btn-ghost" id="logoutBtn">退出</button>
+        </div>
+      </div>
+
+      <div class="top-tools">
+        <button type="button" class="btn btn-outline" id="openAddMatchBtn">+ 手动补录</button>
+        <button type="button" class="icon-btn hidden" id="pinWindowBtn" title="切换窗口置顶" aria-label="窗口置顶">📌</button>
+        <button type="button" class="icon-btn" id="themeToggleBtn" title="切换深色 / 浅色主题" aria-label="切换主题">◐</button>
+        <button type="button" class="icon-btn" id="openSettingsBtn" title="设置" aria-label="设置">⚙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- 离线/同步错误提示条（正常时隐藏） -->
+    <div class="alert-bar hidden" id="topAlert"></div>
+
+    <!-- ================= 0. 截至当前北京时间 · 前 24H 实时栏 ================= -->
+    <section class="card beijing-bar">
+      <div class="bj-head">
+        <div class="bj-title-wrap">
+          <span class="live-pulse"></span>
+          <span class="bj-title">截至当前北京时间 · 前 24 小时</span>
+          <span class="bj-clock mono" id="bjClockText">北京时间 --:--:--</span>
+        </div>
+        <span class="bj-window mono" id="bjWindowText">滚动窗口：-- 至 --</span>
+      </div>
+
+      <div class="bj-metrics">
+        <div class="bj-primary">
+          <span class="bj-label">前 24H 净收益</span>
+          <div class="bj-net-row">
+            <strong class="bj-net flat" id="liveNow24h">0.0 万</strong>
+            <span class="bj-net-sub mono" id="liveNowSub">0 哈夫币 · 0 局</span>
+          </div>
+        </div>
+
+        <div class="bj-sep"></div>
+
+        <div class="bj-secondary">
+          <span class="bj-label">前 24H 带出价值</span>
+          <strong class="bj-carry mono" id="liveNowCarry">0.0 万</strong>
+        </div>
+
+        <div class="bj-sep"></div>
+
+        <div class="bj-forecast-box">
+          <span class="bj-label">下一局滑出 24H 窗口预告</span>
+          <span class="live-forecast" id="slideForecastText">暂无即将滑出对局</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 0.5 每日凌晨 00:00 自然日净收益栏 ================= -->
+    <section class="midnight-grid">
+      <article class="card midnight-card">
+        <div class="mn-head">
+          <div class="mn-title-wrap">
+            <span class="mn-dot mn-dot-today"></span>
+            <span class="mn-title">今日净收益 · 00:00 起</span>
+            <span class="mn-date mono" id="todayDateText">--</span>
+          </div>
+          <span class="mn-meta mono" id="todayResetText">距次日 00:00 重置 --</span>
+        </div>
+        <div class="mn-body">
+          <div class="mn-main">
+            <strong class="mn-net flat" id="todayMidnightNet">0.0 万</strong>
+            <span class="mn-sub mono" id="todayMidnightSub">0 哈夫币 · ≈ ¥0.00 · 0 局</span>
+          </div>
+          <div class="mn-carry-box">
+            <span class="mn-carry-label">今日带出</span>
+            <strong class="mn-carry mono" id="todayMidnightCarry">0.0 万</strong>
+          </div>
+        </div>
+      </article>
+
+      <article class="card midnight-card">
+        <div class="mn-head">
+          <div class="mn-title-wrap">
+            <span class="mn-dot mn-dot-yest"></span>
+            <span class="mn-title">昨日全天 · 截至今日 00:00</span>
+            <span class="mn-date mono" id="yestDateText">--</span>
+          </div>
+          <span class="mn-meta mono" id="yestWindowText">00:00 至 24:00</span>
+        </div>
+        <div class="mn-body">
+          <div class="mn-main">
+            <strong class="mn-net flat" id="yestMidnightNet">0.0 万</strong>
+            <span class="mn-sub mono" id="yestMidnightSub">0 哈夫币 · ≈ ¥0.00 · 0 局</span>
+          </div>
+          <div class="mn-carry-box">
+            <span class="mn-carry-label">昨日带出</span>
+            <strong class="mn-carry mono" id="yestMidnightCarry">0.0 万</strong>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================= 1. 核心 24H 净收益总览 ================= -->
+    <section class="summary-grid">
+      <!-- 左侧核心大卡 -->
+      <article class="card hero-card">
+        <div class="hero-top">
+          <div>
+            <div class="hero-eyebrow">最新一局结束后 · 前 24 小时净收益</div>
+            <div class="hero-window" id="heroWindowSpan">尚未同步或录入战局</div>
+          </div>
+          <button type="button" class="unit-toggle" id="unitToggleBtn" title="切换显示单位：万哈夫币 / 精确哈夫币">显示：万哈夫币</button>
+        </div>
+
+        <div class="hero-main-row">
+          <div class="hero-net-col">
+            <div class="hero-number flat" id="heroRolling24h">0.0<span class="hero-unit">万</span></div>
+            <div class="hero-sub">
+              <span id="heroExactHaf">0 哈夫币</span>
+              <span class="dot-sep">·</span>
+              <span id="heroCny">≈ ¥0.00</span>
+              <span class="dot-sep">·</span>
+              <span id="heroMatchCount">窗口内 0 局</span>
+            </div>
+          </div>
+          <div class="hero-carry-box">
+            <span class="hero-carry-label">该 24H 带出价值</span>
+            <strong class="hero-carry-val mono" id="heroRollingCarry">0.0 万</strong>
+          </div>
+        </div>
+      </article>
+
+      <!-- 右侧 2 张纯收益辅助卡 -->
+      <div class="kpi-grid">
+        <article class="card kpi-card">
+          <div class="kpi-label">最新一局单局净收益</div>
+          <div class="kpi-val flat" id="kpiLastNet">—</div>
+          <div class="kpi-sub" id="kpiLastMeta">等待同步战局</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-label">前 24H 场均净收益</div>
+          <div class="kpi-val flat" id="kpiAvgNet">—</div>
+          <div class="kpi-sub" id="kpiTotalCarry">前 24H 累计带出 0.0 万</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================= 2. 逐局战绩 & 每局前 24H 净收益明细 ================= -->
+    <section class="card table-card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">逐局收益明细（含每局结束后前 24H 净收益）</h2>
+          <p class="card-desc" id="tableSummaryText">共 0 局记录（已自动排除纵横巅峰赛）</p>
+        </div>
+
+        <div class="table-actions">
+          <select id="filterMap" class="input-sm">
+            <option value="">全部地图</option>
+            <option value="零号大坝">零号大坝</option>
+            <option value="长弓溪谷">长弓溪谷</option>
+            <option value="航天基地">航天基地</option>
+            <option value="巴克什">巴克什</option>
+            <option value="潮汐监狱">潮汐监狱</option>
+            <option value="AZ3">AZ3</option>
+            <option value="其他">其他</option>
+          </select>
+          <select id="filterStatus" class="input-sm">
+            <option value="">全部状态</option>
+            <option value="1">仅撤离成功</option>
+            <option value="0">仅撤离失败</option>
+          </select>
+          <button type="button" class="btn btn-outline btn-sm" id="loadDemoBtn">体验示例数据</button>
+          <button type="button" class="btn btn-outline btn-sm" id="exportCsvBtn">导出 CSV</button>
+          <button type="button" class="btn btn-outline btn-sm" id="exportJsonBtn">备份 JSON</button>
+          <button type="button" class="btn btn-outline btn-sm" id="importJsonBtn">导入</button>
+          <button type="button" class="btn btn-danger-ghost btn-sm" id="clearAllBtn">清空</button>
+          <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="col-idx">序号</th>
+              <th>结算时间</th>
+              <th>地图</th>
+              <th>结果</th>
+              <th class="num">带出价值</th>
+              <th class="num">本局净收益</th>
+              <th class="num col-highlight">截至本局前 24H 净收益</th>
+              <th>备注 / 来源</th>
+              <th class="col-op">操作</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= 扫码登录弹窗 (QQ / 微信) ================= -->
+  <div class="modal-mask hidden" id="loginMask">
+    <div class="modal login-modal">
+      <div class="modal-head">
+        <h3 id="loginModalTitle">扫码关联三角洲账号</h3>
+        <button type="button" class="close-btn" id="closeLoginBtn">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="login-tabs">
+          <button type="button" class="ltab active" data-provider="qq">手机 QQ 扫码</button>
+          <button type="button" class="ltab" data-provider="wx">手机微信扫码</button>
+        </div>
+
+        <div class="qr-box" id="qrBox">
+          <span class="qr-loading">正在获取二维码…</span>
+        </div>
+
+        <div class="qr-status" id="qrStatusText">请使用手机扫描二维码并确认登录</div>
+
+        <div class="qr-actions">
+          <button type="button" class="btn btn-outline" id="refreshQrBtn">刷新二维码</button>
+        </div>
+
+        <p class="qr-note">
+          通过官方 WeGame 三角洲战绩通道只读同步你的烽火地带逐局战绩与盈亏，不接触密码，凭证仅存于本机数据目录 <code>.account_token.json</code>（可在设置中修改目录）。
+        </p>
+
+        <details class="diag-details">
+          <summary>查看连接诊断日志</summary>
+          <pre id="diagPre">暂无日志</pre>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 手动补录 / 编辑单局弹窗 ================= -->
+  <div class="modal-mask hidden" id="matchMask">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="matchModalTitle">手动补录战局</h3>
+        <button type="button" class="close-btn" id="closeMatchBtn">×</button>
+      </div>
+      <form id="matchForm" class="modal-body form-stack" autocomplete="off">
+        <div class="form-row-2">
+          <label class="field">
+            <span>结算时间</span>
+            <input type="datetime-local" id="mTime" step="60" required>
+          </label>
+          <label class="field">
+            <span>对局结果</span>
+            <select id="mExtract">
+              <option value="1">撤离成功</option>
+              <option value="0">撤离失败</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            <span>地图</span>
+            <select id="mMap">
+              <option value="零号大坝">零号大坝</option>
+              <option value="长弓溪谷">长弓溪谷</option>
+              <option value="航天基地">航天基地</option>
+              <option value="巴克什">巴克什</option>
+              <option value="潮汐监狱">潮汐监狱</option>
+              <option value="其他">其他</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>难度</span>
+            <select id="mDiff">
+              <option value="常规">常规</option>
+              <option value="机密">机密</option>
+              <option value="绝密">绝密</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            <span>本局净收益（万哈夫币，亏填负数）</span>
+            <input type="number" id="mNetWan" step="any" required placeholder="如 85.5 或 -42">
+          </label>
+          <label class="field">
+            <span>本局带出价值（万哈夫币，选填）</span>
+            <input type="number" id="mCarryWan" min="0" step="any" placeholder="如 110">
+          </label>
+        </div>
+        <label class="field">
+          <span>备注（选填）</span>
+          <input type="text" id="mNote" placeholder="如：出大红 / 清图 / 补录">
+        </label>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" id="cancelMatchBtn">取消</button>
+          <button type="submit" class="btn btn-primary" id="saveMatchBtn">保存战局</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= 精简设置弹窗 ================= -->
+  <div class="modal-mask hidden" id="settingsMask">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>设置</h3>
+        <button type="button" class="close-btn" id="closeSettingsBtn">×</button>
+      </div>
+      <div class="modal-body form-stack">
+        <label class="field">
+          <span>哈夫币参考汇率（每 100 万哈夫币折合人民币 / 元）</span>
+          <input type="number" id="setCny" min="0" step="0.5">
+        </label>
+        <label class="field">
+          <span>登录后自动同步间隔（秒，建议 60 秒）</span>
+          <input type="number" id="setSyncSec" min="20" max="600" step="10">
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="setAutoSync">
+          <span>登录后自动后台刷新新对局（打完一局自动更新前 24H 净收益）</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="setShowExact">
+          <span>主数字默认显示精确哈夫币整数（关闭则以「万」为单位）</span>
+        </label>
+        <div class="desktop-set-box hidden" id="desktopSetBox">
+          <div class="desktop-set-head">
+            <div class="desktop-set-title">数据与缓存存储目录</div>
+            <span class="desktop-dir-badge" id="desktopDirBadge">默认目录</span>
+          </div>
+          <div class="desktop-set-path mono" id="desktopDataPath">—</div>
+          <div class="desktop-set-note" id="desktopDirNote">
+            保存战绩记录、登录凭证、自动备份与浏览器缓存（打包分享绝不泄露）。支持迁移到 D 盘等非 C 盘位置。
+          </div>
+          <div class="desktop-set-btns">
+            <button type="button" class="btn btn-primary btn-sm" id="changeDataDirBtn">更改目录</button>
+            <button type="button" class="btn btn-outline btn-sm" id="openDataDirBtn">打开文件夹</button>
+            <button type="button" class="btn btn-outline btn-sm hidden" id="resetDataDirBtn">恢复默认</button>
+            <button type="button" class="btn btn-amber btn-sm hidden" id="restartAppBtn">立即重启迁移缓存</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="quitAppBtn">彻底退出</button>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" id="cancelSettingsBtn">取消</button>
+          <button type="button" class="btn btn-primary" id="saveSettingsBtn">保存设置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/core.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
