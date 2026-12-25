@@ -14,8 +14,10 @@ import time
 import traceback
 import urllib.parse
 
+from backend.qq_sync import AuthExpiredError
 
-APP_VERSION = "3.2.0-desktop"
+
+APP_VERSION = "3.3.0-desktop"
 
 mimetypes.add_type("application/javascript; charset=utf-8", ".js")
 mimetypes.add_type("text/css; charset=utf-8", ".css")
@@ -112,6 +114,8 @@ class EmbeddedServer:
                         return self._send_json({"ok": True, "db": server_ref.store.get_db()})
                     if path == "/api/account/status":
                         return self._send_json({"ok": True, **server_ref.account.status()})
+                    if path == "/api/auth/qq/quick/accounts":
+                        return self._send_json({"ok": True, **server_ref.account.qq_quick_detect()})
                     if path == "/api/auth/qq/qrcode":
                         return self._send_image(server_ref.account.qq_get_qrcode(), "image/png")
                     if path == "/api/auth/qq/poll":
@@ -149,11 +153,15 @@ class EmbeddedServer:
                     if path == "/api/auth/logout":
                         server_ref.account.logout()
                         return self._send_json({"ok": True})
+                    if path == "/api/auth/qq/quick/login":
+                        payload = self._read_json()
+                        res = server_ref.account.qq_quick_login(payload.get("uin"))
+                        return self._send_json({"ok": True, **res})
                     if path == "/api/sync/records":
                         if not server_ref.account.cred:
-                            return self._send_json({"ok": False, "msg": "请先扫码登录 QQ 或微信账号"}, 401)
+                            return self._send_json({"ok": False, "authExpired": True, "msg": "请先登录 QQ 或微信账号"}, 401)
                         payload = self._read_json()
-                        max_pages = min(15, max(1, int(payload.get("maxPages") or 6)))
+                        max_pages = min(15, max(1, int(payload.get("maxPages") or 10)))
                         cover_hours = min(168, max(24, int(payload.get("coverHours") or 72)))
                         fetched = server_ref.account.fetch_sol_records(max_pages=max_pages, cover_hours=cover_hours)
                         merged = server_ref.store.merge_official_records(fetched["records"])
@@ -171,6 +179,16 @@ class EmbeddedServer:
                             }
                         )
                     self.send_error(404)
+                except AuthExpiredError as ae:
+                    return self._send_json(
+                        {
+                            "ok": False,
+                            "authExpired": True,
+                            "msg": str(ae),
+                            "diagnostics": server_ref.account.diagnostics[-18:],
+                        },
+                        401,
+                    )
                 except Exception as e:
                     return self._send_json(
                         {

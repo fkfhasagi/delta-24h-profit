@@ -27,8 +27,9 @@
       <!-- 账号登录 / 自动同步状态 -->
       <div class="account-bar" id="accountBar">
         <div class="auth-btns" id="loggedOutBar">
-          <button type="button" class="btn btn-primary" id="openQQLoginBtn">QQ 扫码登录</button>
-          <button type="button" class="btn btn-wx" id="openWxLoginBtn">微信扫码登录</button>
+          <button type="button" class="btn btn-primary" id="openQQQuickBtn">QQ 快捷登录</button>
+          <button type="button" class="btn btn-outline" id="openQQLoginBtn">QQ 扫码</button>
+          <button type="button" class="btn btn-wx" id="openWxLoginBtn">微信扫码</button>
         </div>
         <div class="auth-online hidden" id="loggedInBar">
           <span class="acc-pill">
@@ -235,26 +236,32 @@
     </section>
   </main>
 
-  <!-- ================= 扫码登录弹窗 (QQ / 微信) ================= -->
+  <!-- ================= 登录弹窗 (QQ 快捷登录 / QQ 扫码 / 微信扫码) ================= -->
   <div class="modal-mask hidden" id="loginMask">
     <div class="modal login-modal">
       <div class="modal-head">
-        <h3 id="loginModalTitle">扫码关联三角洲账号</h3>
+        <h3 id="loginModalTitle">登录关联三角洲账号</h3>
         <button type="button" class="close-btn" id="closeLoginBtn">×</button>
       </div>
       <div class="modal-body">
-        <div class="login-tabs">
-          <button type="button" class="ltab active" data-provider="qq">手机 QQ 扫码</button>
-          <button type="button" class="ltab" data-provider="wx">手机微信扫码</button>
+        <div class="login-tabs login-tabs-3">
+          <button type="button" class="ltab active" data-provider="qq_quick">QQ 快捷登录</button>
+          <button type="button" class="ltab" data-provider="qq">QQ 扫码</button>
+          <button type="button" class="ltab" data-provider="wx">微信扫码</button>
+        </div>
+
+        <div class="quick-box hidden" id="quickLoginBox">
+          <div class="quick-loading">正在检测本机已登录的电脑 QQ…</div>
         </div>
 
         <div class="qr-box" id="qrBox">
           <span class="qr-loading">正在获取二维码…</span>
         </div>
 
-        <div class="qr-status" id="qrStatusText">请使用手机扫描二维码并确认登录</div>
+        <div class="qr-status" id="qrStatusText">请选择登录方式</div>
 
         <div class="qr-actions">
+          <button type="button" class="btn btn-outline hidden" id="refreshQuickBtn">重新检测本机 QQ</button>
           <button type="button" class="btn btn-outline" id="refreshQrBtn">刷新二维码</button>
         </div>
 

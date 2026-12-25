@@ -16,13 +16,13 @@ import traceback
 import urllib.parse
 import webbrowser
 
-from qq_sync import DeltaAccountClient
+from qq_sync import AuthExpiredError, DeltaAccountClient
 from storage import DataStore
 
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.3.0"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(BASE_DIR, "web")
@@ -113,6 +113,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._send_json({"ok": True, "db": STORE.get_db()})
             if path == "/api/account/status":
                 return self._send_json({"ok": True, **ACCOUNT.status()})
+            if path == "/api/auth/qq/quick/accounts":
+                return self._send_json({"ok": True, **ACCOUNT.qq_quick_detect()})
             if path == "/api/auth/qq/qrcode":
                 img = ACCOUNT.qq_get_qrcode()
                 return self._send_image(img, "image/png")
@@ -150,11 +152,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/auth/logout":
                 ACCOUNT.logout()
                 return self._send_json({"ok": True})
+            if path == "/api/auth/qq/quick/login":
+                payload = self._read_json()
+                res = ACCOUNT.qq_quick_login(payload.get("uin"))
+                return self._send_json({"ok": True, **res})
             if path == "/api/sync/records":
                 if not ACCOUNT.cred:
-                    return self._send_json({"ok": False, "msg": "请先扫码登录 QQ 或微信账号"}, 401)
+                    return self._send_json({"ok": False, "authExpired": True, "msg": "请先登录 QQ 或微信账号"}, 401)
                 payload = self._read_json()
-                max_pages = min(15, max(1, int(payload.get("maxPages") or 8)))
+                max_pages = min(15, max(1, int(payload.get("maxPages") or 10)))
                 cover_hours = min(168, max(24, int(payload.get("coverHours") or 72)))
                 fetched = ACCOUNT.fetch_sol_records(max_pages=max_pages, cover_hours=cover_hours)
                 merged = STORE.merge_official_records(fetched["records"])
@@ -168,17 +174,27 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         "pagesFetched": fetched["pagesFetched"],
                         "errors": fetched["errors"],
                         "syncedAt": fetched["syncedAt"],
-                        "diagnostics": ACCOUNT.diagnostics[-15:],
+                        "diagnostics": ACCOUNT.diagnostics[-18:],
                     }
                 )
             self.send_error(404)
+        except AuthExpiredError as ae:
+            return self._send_json(
+                {
+                    "ok": False,
+                    "authExpired": True,
+                    "msg": str(ae),
+                    "diagnostics": ACCOUNT.diagnostics[-18:],
+                },
+                401,
+            )
         except Exception as e:
             print(f"[ERROR POST {path}] {e}\n{traceback.format_exc()}", flush=True)
             return self._send_json(
                 {
                     "ok": False,
                     "msg": str(e),
-                    "diagnostics": ACCOUNT.diagnostics[-15:],
+                    "diagnostics": ACCOUNT.diagnostics[-18:],
                 },
                 500,
             )

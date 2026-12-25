@@ -577,8 +577,67 @@ code {
   background: var(--surface-2); padding: 4px; border-radius: 9px; border: 1px solid var(--border);
   margin-bottom: 16px;
 }
-.ltab { padding: 8px; border-radius: 7px; font-size: 13.5px; font-weight: 600; color: var(--text-2); }
+.login-tabs.login-tabs-3 { grid-template-columns: 1.25fr 1fr 1fr; }
+.ltab { padding: 8px 6px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .ltab.active { background: var(--accent); color: #ffffff; }
+
+.quick-box {
+  min-height: 148px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+.quick-loading, .quick-empty {
+  text-align: center;
+  padding: 28px 16px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-hi);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.quick-acc-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-hi);
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s, transform 0.12s;
+}
+.quick-acc-btn:hover {
+  border-color: var(--accent);
+  background: var(--pos-bg);
+}
+.quick-acc-btn:disabled { opacity: 0.6; cursor: wait; }
+.quick-avatar {
+  width: 46px; height: 46px; border-radius: 50%; flex: none;
+  object-fit: cover;
+  border: 2px solid var(--border-hi);
+  background: var(--surface);
+  display: grid; place-items: center;
+  font-weight: 800; font-size: 17px; color: var(--accent);
+}
+.quick-meta { flex: 1; min-width: 0; }
+.quick-nick { font-size: 15px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-uin { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.quick-go {
+  padding: 6px 12px; border-radius: 8px;
+  background: var(--accent); color: #ffffff;
+  font-size: 12.5px; font-weight: 700; flex: none;
+}
+.alert-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.alert-action-btn {
+  padding: 5px 12px; border-radius: 7px;
+  background: var(--accent); color: #ffffff;
+  font-size: 12.5px; font-weight: 700; white-space: nowrap;
+}
 
 .qr-box {
   width: 220px; height: 220px; margin: 0 auto 14px;

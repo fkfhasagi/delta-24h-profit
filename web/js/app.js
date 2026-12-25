@@ -8,12 +8,13 @@
 
   var state = {
     logged: false,
-    loginProvider: 'qq',
+    loginProvider: 'qq_quick',
     editingId: null,
     qrPollTimer: null,
     syncTimer: null,
     syncCountdown: 0,
     syncing: false,
+    syncFailCount: 0,
     annotated: []
   };
 
@@ -27,10 +28,15 @@
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
   }
 
-  function showAlert(msg) {
+  function showAlert(msg, showRelogin) {
     var el = document.getElementById('topAlert');
-    if (!msg) { el.classList.add('hidden'); return; }
-    el.textContent = msg;
+    if (!msg) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    el.innerHTML = '<span>' + C.escHtml(msg) + '</span>'
+      + (showRelogin ? '<button type="button" class="alert-action-btn" id="alertQuickReloginBtn">QQ 快捷重登</button>' : '');
+    if (showRelogin) {
+      var btn = document.getElementById('alertQuickReloginBtn');
+      if (btn) btn.addEventListener('click', function () { openLoginModal('qq_quick'); });
+    }
     el.classList.remove('hidden');
   }
 
@@ -166,7 +172,19 @@
   }
 
   function renderTable(annotated, s) {
-    var fMap = document.getElementById('filterMap').value;
+    var fMapEl = document.getElementById('filterMap');
+    var existingMaps = {};
+    for (var i = 0; i < fMapEl.options.length; i++) existingMaps[fMapEl.options[i].value] = true;
+    annotated.forEach(function (r) {
+      if (r.map && !existingMaps[r.map]) {
+        var opt = document.createElement('option');
+        opt.value = r.map;
+        opt.textContent = r.map;
+        fMapEl.appendChild(opt);
+        existingMaps[r.map] = true;
+      }
+    });
+    var fMap = fMapEl.value;
     var fSt = document.getElementById('filterStatus').value;
 
     var rows = annotated.filter(function (r) {
@@ -296,15 +314,108 @@
 
   function openLoginModal(provider) {
     if (!C.Store.online) {
-      toast('离线直开模式无法扫码，请双击运行「启动三角洲24H净收益终端.bat」', true);
+      toast('离线直开模式无法登录，请双击运行「启动三角洲24H净收益终端.bat」', true);
       return;
     }
-    state.loginProvider = provider || 'qq';
+    state.loginProvider = provider || 'qq_quick';
     document.querySelectorAll('.ltab').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-provider') === state.loginProvider);
     });
     document.getElementById('loginMask').classList.remove('hidden');
-    loadQrCode();
+    switchLoginView();
+  }
+
+  function switchLoginView() {
+    stopQrPoll();
+    var isQuick = state.loginProvider === 'qq_quick';
+    document.getElementById('quickLoginBox').classList.toggle('hidden', !isQuick);
+    document.getElementById('refreshQuickBtn').classList.toggle('hidden', !isQuick);
+    document.getElementById('qrBox').classList.toggle('hidden', isQuick);
+    document.getElementById('refreshQrBtn').classList.toggle('hidden', isQuick);
+    if (isQuick) {
+      loadQuickAccounts();
+    } else {
+      loadQrCode();
+    }
+  }
+
+  function loadQuickAccounts() {
+    var box = document.getElementById('quickLoginBox');
+    box.innerHTML = '<div class="quick-loading">正在检测本机已登录的电脑 QQ…</div>';
+    setQrStatus('正在读取本机电脑 QQ 客户端状态…', '');
+
+    fetch('/api/auth/qq/quick/accounts?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok || !d.available || !Array.isArray(d.accounts) || !d.accounts.length) {
+          box.innerHTML = '<div class="quick-empty">'
+            + C.escHtml((d && d.msg) || '未检测到运行中的电脑版 QQ。请先在本机登录 QQ，再点下方「重新检测」，或切换到上方「QQ 扫码 / 微信扫码」。')
+            + '</div>';
+          setQrStatus('未检测到本机 QQ，可先启动电脑 QQ 或改用扫码', '');
+          return;
+        }
+        box.innerHTML = '';
+        d.accounts.forEach(function (acc) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quick-acc-btn';
+          var initial = (acc.nickname || 'Q').slice(0, 1).toUpperCase();
+          btn.innerHTML =
+            '<img class="quick-avatar" src="' + C.escHtml(acc.avatar || '') + '" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<div class=quick-avatar>' + C.escHtml(initial) + '</div>\'">'
+            + '<div class="quick-meta">'
+            + '<div class="quick-nick">' + C.escHtml(acc.nickname || '电脑 QQ') + '</div>'
+            + '<div class="quick-uin mono">QQ ' + C.escHtml(acc.uinMask || '') + '</div>'
+            + '</div>'
+            + '<span class="quick-go">一键登录</span>';
+          btn.addEventListener('click', function () {
+            doQuickLogin(acc.uin, acc.nickname, btn);
+          });
+          box.appendChild(btn);
+        });
+        setQrStatus('点击下方本机 QQ 账号即可免扫码一键登录', 'ok');
+      })
+      .catch(function (e) {
+        box.innerHTML = '<div class="quick-empty">检测本机 QQ 异常：' + C.escHtml(e.message || String(e)) + '</div>';
+        setQrStatus('检测失败，请重试或改用扫码登录', 'err');
+      });
+  }
+
+  function doQuickLogin(uin, nickname, btn) {
+    var allBtns = document.querySelectorAll('.quick-acc-btn');
+    allBtns.forEach(function (b) { b.disabled = true; });
+    if (btn) {
+      var tag = btn.querySelector('.quick-go');
+      if (tag) tag.textContent = '登录中…';
+    }
+    setQrStatus('正在授权 ' + (nickname || 'QQ') + ' 登录 WeGame 通道…', '');
+
+    fetch('/api/auth/qq/quick/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uin: uin })
+    })
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
+      .then(function (res) {
+        if (!res.body || !res.body.ok) {
+          throw new Error((res.body && res.body.msg) || '快捷登录失败');
+        }
+        setQrStatus('QQ 快捷登录成功，正在同步逐局战绩…', 'ok');
+        showAlert('');
+        return refreshAccountStatus().then(function () {
+          closeLoginModal();
+          toast('QQ 快捷登录成功，正在拉取你的逐局战绩！');
+          syncRecordsNow(false);
+        });
+      })
+      .catch(function (e) {
+        setQrStatus('快捷登录失败：' + (e.message || String(e)), 'err');
+        refreshAccountStatus();
+        allBtns.forEach(function (b) {
+          b.disabled = false;
+          var t = b.querySelector('.quick-go');
+          if (t) t.textContent = '一键登录';
+        });
+      });
   }
 
   function closeLoginModal() {
@@ -378,15 +489,21 @@
     return fetch('/api/sync/records', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ maxPages: 8, coverHours: 72 })
+      body: JSON.stringify({ maxPages: 10, coverHours: 72 })
     })
       .then(function (r) {
-        if (r.status === 401) throw new Error('登录已失效，请重新扫码');
-        return r.json();
+        return r.json().then(function (j) { return { status: r.status, body: j }; });
       })
-      .then(function (res) {
+      .then(function (pack) {
+        var res = pack.body || {};
         updateDiagnostics(res.diagnostics);
+        if (pack.status === 401 || res.authExpired) {
+          var err = new Error(res.msg || 'WeGame 登录态已过期，请点击「QQ 快捷登录」或扫码重新登录');
+          err.authExpired = true;
+          throw err;
+        }
         if (!res.ok) throw new Error(res.msg || '同步失败');
+        state.syncFailCount = 0;
         showAlert('');
         if (Array.isArray(res.records)) {
           C.Store.db.records = res.records;
@@ -399,9 +516,15 @@
         resetSyncCountdown();
       })
       .catch(function (e) {
+        state.syncFailCount++;
         var msg = e.message || String(e);
-        showAlert('自动同步提示：' + msg + '（可在「扫码弹窗 → 连接诊断日志」查看详情，或使用右上角手动补录）');
-        if (!silent) toast('同步失败：' + msg, true);
+        if (e.authExpired) {
+          showAlert('登录状态已过期：' + msg, true);
+          if (!silent) toast('登录已过期，请点击「QQ 快捷重登」一键恢复', true);
+        } else if (!silent || state.syncFailCount >= 2) {
+          showAlert('同步提示：' + msg + '（网络恢复后将自动重试）', false);
+          if (!silent) toast('同步失败：' + msg, true);
+        }
       })
       .then(function () {
         state.syncing = false;
@@ -638,6 +761,7 @@
 
   /* ==================== Event Wiring ==================== */
   function bindEvents() {
+    document.getElementById('openQQQuickBtn').addEventListener('click', function () { openLoginModal('qq_quick'); });
     document.getElementById('openQQLoginBtn').addEventListener('click', function () { openLoginModal('qq'); });
     document.getElementById('openWxLoginBtn').addEventListener('click', function () { openLoginModal('wx'); });
     document.getElementById('closeLoginBtn').addEventListener('click', closeLoginModal);
@@ -648,9 +772,10 @@
       btn.addEventListener('click', function () {
         state.loginProvider = btn.getAttribute('data-provider');
         document.querySelectorAll('.ltab').forEach(function (b) { b.classList.toggle('active', b === btn); });
-        loadQrCode();
+        switchLoginView();
       });
     });
+    document.getElementById('refreshQuickBtn').addEventListener('click', loadQuickAccounts);
     document.getElementById('refreshQrBtn').addEventListener('click', loadQrCode);
 
     document.getElementById('syncNowBtn').addEventListener('click', function () { syncRecordsNow(false); });

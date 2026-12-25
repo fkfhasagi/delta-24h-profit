@@ -745,6 +745,7 @@ def main():
             assert "三角洲 · 24H 净收益" in html and "pinWindowBtn" in html
             assert "changeDataDirBtn" in html and "resetDataDirBtn" in html
             assert "todayMidnightNet" in html and "yestMidnightNet" in html
+            assert "openQQQuickBtn" in html and "quickLoginBox" in html
             print("SELF_TEST_OK", json.dumps(info, ensure_ascii=False))
         finally:
             app.server.stop()

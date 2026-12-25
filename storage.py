@@ -23,6 +23,7 @@ DEFAULT_SETTINGS = {
 
 
 PEAK_MAP_IDS = {"3931", "3932"}
+PEAK_GAME_RULES = {16}
 
 
 def _is_excluded_record(rec):
@@ -30,6 +31,11 @@ def _is_excluded_record(rec):
         return True
     if str(rec.get("mapId") or "") in PEAK_MAP_IDS:
         return True
+    try:
+        if rec.get("gameRule") is not None and int(rec.get("gameRule")) in PEAK_GAME_RULES:
+            return True
+    except (TypeError, ValueError):
+        pass
     text = f"{rec.get('map') or ''} {rec.get('diff') or ''}"
     return "巅峰赛" in text
 
@@ -95,7 +101,14 @@ class DataStore:
     def _maybe_daily_backup_unlocked(self, payload):
         today = datetime.now().strftime("%Y-%m-%d")
         target = os.path.join(self.backup_dir, f"backup-{today}.json")
-        if not os.path.exists(target):
+        should_write = not os.path.exists(target)
+        if not should_write and len(self._db.get("records") or []) > 0:
+            try:
+                if os.path.getsize(target) < 400:
+                    should_write = True
+            except OSError:
+                pass
+        if should_write:
             try:
                 with open(target, "w", encoding="utf-8") as f:
                     f.write(payload)
